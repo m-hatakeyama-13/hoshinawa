@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ほしなわ</title>
+<meta name="claude:search" content="ほしなわは、ほうき星を動かして光る尾で輪をかき、やみのこを囲んで倒すオリジナルのアクションゲームです。レベルが上がるたびに強化を1つ選び、3体のボスを倒して夜明けをめざします。夜空に金色の尾が光る見た目で、指1本、マウス、矢印キーで遊べます。投げ縄アクション、囲みゲーム、ローグライト。">
+<meta name="description" content="ほうき星の尾で輪をかいて、やみのこを囲んで倒すアクションゲーム。スマホでもパソコンでも、すぐ遊べます。">
+<meta name="theme-color" content="#080a24">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ほしなわ">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ほしなわ">
+<meta property="og:description" content="ほうき星の尾で輪をかいて、やみのこを囲んで倒すアクションゲーム。">
+<meta property="og:url" content="https://m-hatakeyama-13.github.io/hoshinawa/">
+<meta property="og:image" content="https://m-hatakeyama-13.github.io/hoshinawa/icons/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@500;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" crossorigin>
+<style>
+:root{
+  /* layout: full-bleed sky canvas; HUD pinned to the top edge; screens float over the live sky, type set left on wide views */
+  --night:#080a24;
+  --sheet:rgba(16,17,58,.92);
+  --gold:#ffe3a1;
+  --comet:#fff8e1;
+  --mint:#8fe8d0;
+  --rose:#ff8fa3;
+  --mist:rgba(214,220,255,.74);
+  --line:rgba(255,227,161,.28);
+  --font-display:"Kaisei Decol","Hiragino Mincho ProN","Yu Mincho",serif;
+  --font-body:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{
+  background:var(--night);color:var(--comet);
+  font-family:var(--font-body);font-weight:500;line-height:1.6;
+  overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+}
+[hidden]{display:none!important}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#xpbar{width:100%;height:5px;background:rgba(255,255,255,.09)}
+#xpfill{display:block;height:100%;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,var(--mint),var(--gold));transition:transform .18s}
+.hud-in{width:min(100%,760px);padding:8px 16px 0;display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center}
+#hearts{display:flex;gap:3px;align-items:center;flex-wrap:wrap;color:var(--rose)}
+#hearts svg{width:20px;height:20px;display:block;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+#hearts .off{color:rgba(255,143,163,.24)}
+#hearts .sh{color:var(--mint);margin-left:5px}
+#hearts .sh.off{color:rgba(143,232,208,.28)}
+.hud-right{display:flex;align-items:center;gap:10px}
+#score{font-weight:900;font-size:22px;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 2px 8px rgba(0,0,0,.55)}
+#btnPause{
+  pointer-events:auto;width:42px;height:42px;border-radius:50%;
+  border:1px solid var(--line);background:rgba(16,17,58,.6);color:var(--gold);
+  display:grid;place-items:center;cursor:pointer;padding:0;
+}
+#btnPause svg{width:16px;height:16px}
+.nightrow{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:12px;line-height:1;color:var(--mist);font-weight:700;font-variant-numeric:tabular-nums}
+.nightrow svg{width:13px;height:13px;flex:none}
+#lvl{color:var(--mint);min-width:3.2em}
+#clock{min-width:2.6em;text-align:right}
+.track{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.13);position:relative}
+#nightfill{position:absolute;inset:0;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,#8ea2ff,var(--gold));border-radius:2px}
+.track b{position:absolute;top:-3px;width:2px;height:10px;margin-left:-1px;background:var(--rose);border-radius:1px}
+#bossbar{margin-top:10px;display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:700;color:var(--rose);font-size:15px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+#bosspips{display:flex;gap:4px}
+#bosspips i{width:12px;height:12px;border-radius:50%;background:var(--rose);box-shadow:0 0 8px rgba(255,93,143,.7)}
+#bosspips i.off{background:rgba(255,143,163,.2);box-shadow:none}
+#banner{
+  position:absolute;top:26%;left:0;right:0;text-align:center;padding:0 16px;
+  font-family:var(--font-display);font-weight:700;font-size:clamp(30px,8vw,54px);line-height:1.2;
+  color:var(--rose);text-shadow:0 0 24px rgba(255,93,143,.55),0 2px 10px rgba(0,0,0,.6);
+  animation:banner 2.6s ease both;
+}
+@keyframes banner{0%{opacity:0;transform:scale(1.25)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+#tip{
+  position:absolute;bottom:calc(max(22px,6%) + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  max-width:calc(100% - 32px);width:max-content;padding:9px 18px;border-radius:999px;
+  background:rgba(16,17,58,.86);border:1px solid var(--line);
+  font-size:14px;font-weight:700;line-height:1.45;text-align:center;
+  animation:tip 4.2s ease both;
+}
+@keyframes tip{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}88%{opacity:1}100%{opacity:0}}
+
+/* ---------- screens ---------- */
+.screen{
+  position:fixed;inset:0;display:flex;overflow:auto;
+  padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+}
+#scrTitle{
+  align-items:center;justify-content:flex-start;
+  background:linear-gradient(90deg,rgba(8,10,36,.86) 0%,rgba(8,10,36,.6) 42%,rgba(8,10,36,0) 78%);
+}
+.title-wrap{width:min(100%,480px);margin-left:clamp(0px,6vw,110px);display:flex;flex-direction:column;gap:20px}
+.logo{
+  position:relative;width:max-content;max-width:100%;
+  font-family:var(--font-display);font-weight:700;font-size:clamp(58px,16vw,104px);line-height:1;letter-spacing:.03em;
+  color:var(--gold);text-shadow:0 0 30px rgba(255,227,161,.38);
+  padding:.2em .26em .24em .16em;margin-left:-.16em;
+}
+.lasso{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.lasso path{
+  fill:none;stroke:var(--mint);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke;
+  stroke-dasharray:1000;stroke-dashoffset:1000;
+  animation:draw 1.5s .35s cubic-bezier(.6,0,.2,1) forwards;
+  filter:drop-shadow(0 0 6px rgba(143,232,208,.65));
+}
+@keyframes draw{to{stroke-dashoffset:0}}
+.lead{font-size:17px;font-weight:700;max-width:26em;text-wrap:pretty}
+.how{list-style:none;padding:0;display:flex;flex-direction:column;gap:9px;font-size:15px;color:var(--mist)}
+.how li{display:grid;grid-template-columns:5.2em 1fr;gap:10px;align-items:baseline}
+.how b{color:var(--mint);font-weight:900}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.actions .btn:not(.primary){font-size:14px;padding:11px 18px;min-height:46px}
+.steps{padding:16px 18px 16px 40px;border-radius:16px;background:var(--sheet);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px;font-size:16px;font-weight:700}
+.steps li::marker{color:var(--gold);font-weight:900}
+.note{font-size:14px;color:var(--mist)}
+.best{font-size:14px;color:var(--mist);font-variant-numeric:tabular-nums;min-height:1.6em}
+.best b{color:var(--gold);font-weight:900}
+.share{position:absolute;top:14px;right:16px;--claude-color:var(--gold);--claude-background:rgba(16,17,58,.7)}
+
+.btn{
+  font:inherit;font-weight:900;font-size:16px;line-height:1.2;border-radius:999px;padding:14px 26px;min-height:50px;
+  border:1px solid var(--line);background:rgba(16,17,58,.72);color:var(--comet);cursor:pointer;
+  transition:transform .12s,border-color .12s,background .12s;
+}
+.btn:hover{border-color:var(--gold)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--gold);border-color:var(--gold);color:#2b1d05;font-size:19px;padding:15px 44px}
+.btn.primary:hover{background:#fff0c4}
+.btn:focus-visible,.card:focus-visible,#btnPause:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+
+.sheet{align-items:center;justify-content:center;background:rgba(6,7,24,.66)}
+.panel{width:min(100%,540px);display:flex;flex-direction:column;gap:16px;margin:auto}
+.panel h2{font-family:var(--font-display);font-weight:700;font-size:clamp(30px,8vw,44px);line-height:1.2;color:var(--gold);text-wrap:balance}
+.panel .sub{color:var(--mist);font-size:15px;font-weight:700;margin-top:-8px}
+.cards{display:flex;flex-direction:column;gap:10px}
+.card{
+  display:grid;grid-template-columns:50px 1fr;gap:2px 14px;align-items:center;text-align:left;
+  padding:13px 16px;border-radius:16px;border:1px solid var(--line);background:var(--sheet);
+  color:inherit;font:inherit;cursor:pointer;transition:transform .12s,border-color .12s,background .12s;
+}
+.card:hover{border-color:var(--gold);background:rgba(34,34,98,.96);transform:translateX(4px)}
+.card .ic{grid-row:1/3;width:50px;height:50px;color:var(--gold)}
+.card .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.card .nm{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:900;font-size:18px;line-height:1.3}
+.card .lv{font-size:12px;color:var(--mint);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.card .ds{font-size:14px;color:var(--mist);line-height:1.5}
+.stats{display:grid;grid-template-columns:1fr auto;gap:8px 20px;padding:16px 18px;border-radius:16px;background:var(--sheet);border:1px solid var(--line)}
+.stats dt{color:var(--mist);font-size:15px}
+.stats dd{font-weight:900;font-size:17px;text-align:right;font-variant-numeric:tabular-nums}
+.stats .big dd{font-size:30px;line-height:1.1;color:var(--gold)}
+.stats .big dt{align-self:end}
+.stats > div{display:contents}
+.newbest{color:var(--mint);font-weight:900;font-size:15px}
+.menu{display:flex;flex-direction:column;gap:10px}
+.menu .btn{width:100%}
+
+@media (max-width:720px){
+  #scrTitle{justify-content:center;background:linear-gradient(180deg,rgba(8,10,36,.78),rgba(8,10,36,.5) 55%,rgba(8,10,36,.72))}
+  .title-wrap{margin-left:0;gap:18px}
+}
+@media (max-height:560px){
+  .title-wrap{gap:12px}
+  .logo{font-size:clamp(44px,13vh,72px)}
+  .how{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .lasso path{animation:none;stroke-dashoffset:0}
+  #banner,#tip{animation-duration:.01s;animation-iteration-count:1}
+  .btn,.card{transition:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-heart" viewBox="0 0 24 24"><path fill="currentColor" d="M12 21S3 14.6 3 8.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 9 1.4C21 14.6 12 21 12 21z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M12 3 5 6v6c0 4.6 3 7.4 7 9 4-1.6 7-4.4 7-9V6z"/></symbol>
+</svg>
+
+<canvas id="stage" aria-label="ゲーム画面"></canvas>
+
+<div id="hud" hidden>
+  <div id="xpbar"><i id="xpfill"></i></div>
+  <div class="hud-in">
+    <div id="hearts" aria-label="ハート"></div>
+    <div class="hud-right">
+      <div id="score" aria-label="スコア">0</div>
+      <button id="btnPause" type="button" aria-label="ひとやすみ（ポーズ）">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg>
+      </button>
+    </div>
+    <div class="nightrow">
+      <span id="lvl">Lv 1</span>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#b9c4ff" d="M11.5 13.5A6.5 6.5 0 0 1 7 2a6 6 0 1 0 7 8.6 6.4 6.4 0 0 1-2.5 2.9z"/></svg>
+      <div class="track" aria-label="夜明けまで"><i id="nightfill"></i><b style="left:28.9%"></b><b style="left:63.2%"></b><b style="left:100%"></b></div>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.4" fill="#ffe3a1"/><path stroke="#ffe3a1" stroke-width="1.5" stroke-linecap="round" d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M13 3l-1.4 1.4M4.4 11.6 3 13"/></svg>
+      <span id="clock">0:00</span>
+    </div>
+  </div>
+  <div id="bossbar" hidden><span>つきくい</span><div id="bosspips"></div></div>
+  <div id="banner" hidden></div>
+  <div id="tip" hidden></div>
+</div>
+
+<section id="scrTitle" class="screen">
+  <div class="title-wrap">
+    <h1 class="logo">ほしなわ
+      <svg class="lasso" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
+        <path pathLength="1000" d="M58 132C8 112 4 52 62 26c62-28 214-30 286-2 56 22 62 78 6 108-62 32-212 34-282 8-26-10-38-26-30-44"/>
+      </svg>
+    </h1>
+    <p class="lead">やみのこが星を食べにくる。ほうき星の尾で囲んで、夜明けまで空を守ろう。</p>
+    <ol class="how">
+      <li><b>うごかす</b><span>画面をドラッグ。パソコンはマウスか矢印キー</span></li>
+      <li><b>かこむ</b><span>尾で輪をかくと、中のやみのこがはじける</span></li>
+      <li><b>まとめる</b><span>いちどに多く囲むほど、点が大きくふえる</span></li>
+    </ol>
+    <div class="actions">
+      <button id="btnStart" type="button" class="btn primary">はじめる</button>
+      <button id="btnMode" type="button" class="btn">むずかしさ：ふつう</button>
+      <button id="btnSound" type="button" class="btn">音：オン</button>
+      <button id="btnInstall" type="button" class="btn" hidden>ホーム画面に入れる</button>
+    </div>
+    <p id="bestLine" class="best"></p>
+  </div>
+  <claude-share class="share"></claude-share>
+</section>
+
+<section id="scrInstall" class="screen sheet" hidden>
+  <div class="panel">
+    <h2>ホーム画面に入れる</h2>
+    <p class="sub">アプリのように全画面で開けて、電波がなくても遊べます</p>
+    <ol id="installSteps" class="steps"></ol>
+    <p id="installNote" class="note"></p>
+    <div class="menu">
+      <button id="btnInstallClose" type="button" class="btn primary">とじる</button>
+    </div>
+  </div>
+</section>
+
+<section id="scrLevel" class="screen sheet" hidden>
+  <div class="panel">
+    <h2>レベルアップ</h2>
+    <p class="sub">強化をひとつ えらぶ</p>
+    <div id="cards" class="cards"></div>
+  </div>
+</section>
+
+<section id="scrPause" class="screen sheet" hidden>
+  <div class="panel">
+    <h2>ひとやすみ</h2>
+    <div class="menu">
+      <button id="btnResume" type="button" class="btn primary">つづける</button>
+      <button id="btnSound2" type="button" class="btn">音：オン</button>
+      <button id="btnRestart" type="button" class="btn">さいしょから</button>
+      <button id="btnQuit" type="button" class="btn">タイトルへ</button>
+    </div>
+  </div>
+</section>
+
+<section id="scrResult" class="screen sheet" hidden>
+  <div class="panel">
+    <h2 id="resTitle">星が おちた</h2>
+    <p id="resSub" class="sub"></p>
+    <dl class="stats">
+      <div class="big"><dt>スコア</dt><dd id="resScore">0</dd></div>
+      <div><dt>称号</dt><dd id="resRank">ほしくず</dd></div>
+      <div><dt>ベスト</dt><dd id="resBest">0</dd></div>
+      <div><dt>生きのびた時間</dt><dd id="resTime">0:00</dd></div>
+      <div><dt>たおした数</dt><dd id="resKills">0</dd></div>
+      <div><dt>いちどに囲んだ最大</dt><dd id="resLoop">0</dd></div>
+      <div><dt>レベル</dt><dd id="resLevel">1</dd></div>
+      <div><dt>むずかしさ</dt><dd id="resMode">ふつう</dd></div>
+    </dl>
+    <p id="resNew" class="newbest" hidden>ベスト更新！</p>
+    <div class="menu">
+      <button id="btnAgain" type="button" class="btn primary">もういちど</button>
+      <button id="btnEndless" type="button" class="btn" hidden>このまま続ける（エンドレス）</button>
+      <button id="btnTitle" type="button" class="btn">タイトルへ</button>
+    </div>
+  </div>
+</section>
+
+<script src="js/audio.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
