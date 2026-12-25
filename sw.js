@@ -25,7 +25,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin === self.location.origin) e.respondWith(networkFirst(req));
-  else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') e.respondWith(cacheFirst(req));
+  else if (url.hostname === 'fonts.googleapis.com') e.respondWith(fontCache(req, true));    // 文字の形の一覧：ためた分を返しつつ、裏で新しくする
+  else if (url.hostname === 'fonts.gstatic.com') e.respondWith(fontCache(req, false));      // 文字の形そのもの：中身が変わらないので、ためた分をずっと使う
 });
 
 async function networkFirst(req) {
@@ -45,11 +46,10 @@ async function networkFirst(req) {
     return net;
   }
 }
-async function cacheFirst(req) {
+async function fontCache(req, refresh) {
   const cache = await caches.open(FONTS);
-  const hit = await cache.match(req);
-  if (hit) return hit;
-  const res = await fetch(req);
-  if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
-  return res;
+  const hit = await cache.match(req.url, { ignoreVary: true });
+  const net = () => fetch(req).then(res => { if (res && res.ok) cache.put(req.url, res.clone()); return res; });
+  if (hit) { if (refresh) net().catch(() => {}); return hit; }
+  return net();
 }

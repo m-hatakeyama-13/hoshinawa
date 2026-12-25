@@ -114,8 +114,35 @@ function setupInstall() {
 function setupOffline() {
   const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   if (inFrame || !('serviceWorker' in navigator) || !(location.protocol === 'https:' || local)) return;
-  const reg = () => { navigator.serviceWorker.register('sw.js').catch(() => {}); };
+  const reg = async () => {
+    try {
+      await navigator.serviceWorker.register('sw.js');
+      await navigator.serviceWorker.ready;
+      for (let i = 0; i < 60 && !navigator.serviceWorker.controller; i++) await new Promise(r => setTimeout(r, 100));
+      if (navigator.serviceWorker.controller) await keepFonts();
+    } catch (e) {}
+  };
   if (document.readyState === 'complete') reg(); else addEventListener('load', reg);
+}
+/* 文字の形（フォント）も端末にためる */
+async function keepFonts() {
+  // ためる係が動き出す前に読みこんだ分は、もう一度たのんで渡す（ブラウザが手元に持っているので、通信はほぼ増えない）
+  const seen = performance.getEntriesByType('resource').map(e => e.name).filter(u => /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u));
+  await Promise.all([...new Set(seen)].map(u => fetch(u, { mode: 'cors' }).catch(() => {})));
+  // ホーム画面から開いたときは、ゲームに出てくる文字を全部ためる。電波がなくても同じ見た目にするため（1回だけ、2MB 弱）
+  if (!isStandalone() || !document.fonts || !document.fonts.load || !window.caches) return;
+  const set = new Set();
+  for (const f of ['index.html', 'js/main.js', 'js/sim.js', 'js/draw.js']) {
+    const src = (await (await fetch(f)).text()).replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');   // 説明の文（コメント）は画面に出ないので除く
+    for (const ch of src) if (ch.charCodeAt(0) > 0x20) set.add(ch);
+  }
+  const text = [...set].sort().join('');
+  const cache = await caches.open('hoshinawa-fonts-v1');
+  const mark = await cache.match('fonts-kept');
+  if (mark && await mark.text() === text) return;
+  const faces = ['700 16px "Kaisei Decol"', '500 16px "Zen Maru Gothic"', '700 16px "Zen Maru Gothic"', '900 16px "Zen Maru Gothic"'];
+  await Promise.all(faces.map(s => document.fonts.load(s, text)));
+  await cache.put('fonts-kept', new Response(text));
 }
 
 /* ---------- レベルアップの札 ---------- */
